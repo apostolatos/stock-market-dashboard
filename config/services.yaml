@@ -12,3 +12,4 @@ services:
         arguments:
             $client: '@app.market_data_client'
             $apiKey: '%env(MARKET_DATA_API_KEY)%'
+            $mode: '%env(MARKET_DATA_MODE)%'

@@ -7,7 +7,10 @@ import '../css/app.css';
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
 
 export function App() {
-    const [form, setForm] = useState({ symbol: '', startDate: '', endDate: '', email: '' });
+    const isDemo = document.getElementById('root')?.dataset.demo === 'true';
+    const [form, setForm] = useState(isDemo
+        ? { symbol: 'AAPL', startDate: '2025-01-02', endDate: '2025-01-06', email: '' }
+        : { symbol: '', startDate: '', endDate: '', email: '' });
     const [errors, setErrors] = useState({});
     const [quotes, setQuotes] = useState(null);
     const [resultSymbol, setResultSymbol] = useState('');
@@ -47,17 +50,19 @@ export function App() {
 
     return <div className="container">
         <h1>Stock prices</h1>
-        <p>Look up daily prices for a company symbol. The data source provides the latest 100 trading days.</p>
+        {isDemo
+            ? <p role="status"><strong>Demo mode:</strong> fictional AAPL prices for January 2-6, 2025. No email is sent.</p>
+            : <p>Look up daily prices for a company symbol. The data source provides the latest 100 trading days.</p>}
         <form onSubmit={submit}>
             {field('symbol', 'Company symbol')}
             {field('startDate', 'Start date', 'date')}
             {field('endDate', 'End date', 'date')}
-            {field('email', 'Email', 'email')}
-            <button disabled={loading}>{loading ? 'Loading?' : 'Find prices'}</button>
+            {!isDemo && field('email', 'Email', 'email')}
+            <button disabled={loading}>{loading ? 'Loading...' : 'Find prices'}</button>
             {errors.general && <p className="error" role="alert">{errors.general}</p>}
         </form>
         {quotes && (quotes.length === 0 ? <p>No prices available for this range.</p> : <section>
-            <h2>{resultSymbol}</h2>
+            <h2>{resultSymbol}{isDemo ? ' - sample data' : ''}</h2>
             <Bar data={{ labels: quotes.map(q => q.date), datasets: [
                 { label: 'Open', data: quotes.map(q => q.open), backgroundColor: '#236e87' },
                 { label: 'Close', data: quotes.map(q => q.close), backgroundColor: '#d88b50' },

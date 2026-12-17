@@ -1,5 +1,5 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <main id="root" data-csrf-token="{{ csrf_token('quotes') }}"></main>
+    <main id="root" data-demo="{{ demo ? 'true' : 'false' }}" data-csrf-token="{{ csrf_token('quotes') }}"></main>
 {% endblock %}

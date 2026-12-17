@@ -19,7 +19,7 @@ class Kernel extends BaseKernel
         $container->import('../config/packages/twig.yaml');
         $container->import('../config/services.yaml');
         if ($this->environment === 'test') {
-            $container->extension('framework', ['test' => true, 'cache' => ['app' => 'cache.adapter.array']]);
+            $container->extension('framework', ['test' => true]);
         }
     }
 

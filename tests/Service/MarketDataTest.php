@@ -45,4 +45,22 @@ final class MarketDataTest extends TestCase
         $this->expectExceptionMessage('The market data provider returned an invalid quote.');
         $service->history('AAPL', '2025-01-01', '2025-01-03');
     }
+
+    public function testDemoUsesSampleDataWithoutCallingTheProvider(): void
+    {
+        $client = new MockHttpClient(static function (): never {
+            throw new \RuntimeException('The demo must not call the provider.');
+        });
+        $service = new MarketData($client, '', MarketData::MODE_DEMO);
+
+        self::assertTrue($service->isDemo());
+        self::assertSame(['2025-01-03'], array_column($service->history('AAPL', '2025-01-03', '2025-01-03'), 'date'));
+        self::assertSame([], $service->history('MSFT', '2025-01-02', '2025-01-06'));
+    }
+
+    public function testUnknownModeIsRejected(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new MarketData(new MockHttpClient(), '', 'unknown');
+    }
 }

@@ -6,17 +6,51 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class MarketData
 {
-    public function __construct(private HttpClientInterface $client, private string $apiKey) {}
+    public const MODE_DEMO = 'demo';
+    public const MODE_LIVE = 'live';
+    public const DEMO_SYMBOL = 'AAPL';
+
+    private const API_URL = 'https://www.alphavantage.co/query';
+    private const DEMO_QUOTES = [
+        ['date' => '2025-01-02', 'open' => 100.0, 'high' => 104.0, 'low' => 99.0, 'close' => 103.0, 'volume' => 1200000],
+        ['date' => '2025-01-03', 'open' => 103.0, 'high' => 106.0, 'low' => 101.0, 'close' => 102.0, 'volume' => 980000],
+        ['date' => '2025-01-06', 'open' => 102.0, 'high' => 108.0, 'low' => 101.0, 'close' => 107.0, 'volume' => 1350000],
+    ];
+
+    public function __construct(
+        private HttpClientInterface $client,
+        private string $apiKey,
+        private string $mode = self::MODE_LIVE,
+    ) {
+        if (!in_array($mode, [self::MODE_DEMO, self::MODE_LIVE], true)) {
+            throw new \InvalidArgumentException('MARKET_DATA_MODE must be demo or live.');
+        }
+    }
+
+    public function isDemo(): bool
+    {
+        return $this->mode === self::MODE_DEMO;
+    }
 
     /** @return list<array{date: string, open: float, high: float, low: float, close: float, volume: int}> */
     public function history(string $symbol, string $start, string $end): array
     {
+        if ($this->isDemo()) {
+            if ($symbol !== self::DEMO_SYMBOL) {
+                return [];
+            }
+            return array_values(array_filter(
+                self::DEMO_QUOTES,
+                static fn (array $quote): bool => $quote['date'] >= $start && $quote['date'] <= $end,
+            ));
+        }
+
         if ($this->apiKey === '') {
             throw new \RuntimeException('Market data API key is not configured.');
         }
 
         try {
-            $data = $this->client->request('GET', 'https://www.alphavantage.co/query', [
+            $data = $this->client->request('GET', self::API_URL, [
                 'query' => ['function' => 'TIME_SERIES_DAILY', 'symbol' => $symbol, 'outputsize' => 'compact', 'apikey' => $this->apiKey],
                 'timeout' => 10,
             ])->toArray();

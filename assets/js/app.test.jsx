@@ -48,3 +48,24 @@ test('shows a server error', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Find prices' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Provider unavailable.'));
 });
+
+
+test('demo mode displays sample prices without asking for an email', async () => {
+    const root = document.createElement('div');
+    root.id = 'root';
+    root.dataset.demo = 'true';
+    root.dataset.csrfToken = 'session-token';
+    document.body.appendChild(root);
+    const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ mode: 'demo', quotes: [{ date: '2025-01-02', open: 100, high: 104, low: 99, close: 103, volume: 1200000 }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<App />);
+    expect(screen.getByRole('status').textContent).toContain('fictional');
+    expect(screen.queryByLabelText('Email')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Find prices' }));
+    expect(await screen.findByText('AAPL - sample data')).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).symbol).toBe('AAPL');
+});

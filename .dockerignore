@@ -1,0 +1,7 @@
+/.git
+/vendor
+/node_modules
+/var
+/public/build
+.env
+.env.local

@@ -1,19 +1,13 @@
-<!DOCTYPE html>
- <html>
-     <head>
-        <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
-        {% block stylesheets %}{% endblock %}
-        <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.1.0/css/bootstrap.min.css"/>
-        <link rel="stylesheet" href="{{ asset('build/app.css') }}"/>
-     </head>
-     <body>
-        {% block body %}{% endblock %}
-        {% block javascripts %}
-         
-        <!-- Include the compiled script-->
-        <script type="text/javascript" src="{{ asset('build/app.js') }}"></script>
-             
-        {% endblock %}
-     </body>
- </html>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Stock prices{% endblock %}</title>
+    <link rel="stylesheet" href="/build/app.css">
+</head>
+<body>
+    {% block body %}{% endblock %}
+    <script type="module" src="/build/app.js"></script>
+</body>
+</html>

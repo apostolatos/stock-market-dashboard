@@ -1,0 +1,38 @@
+services:
+  app:
+    build: .
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      COMPOSER_HOME: /tmp/composer
+    volumes:
+      - .:/app
+    ports:
+      - "${APP_PORT:-8090}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: prices
+      MYSQL_USER: app
+      MYSQL_PASSWORD: local-password
+      MYSQL_ROOT_PASSWORD: local-root-password
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-plocal-root-password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - mysql-data:/var/lib/mysql
+  node:
+    image: node:24-alpine
+    profiles: [tools]
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    working_dir: /app
+    environment:
+      npm_config_cache: /tmp/npm-cache
+    volumes:
+      - .:/app
+volumes:
+  mysql-data:

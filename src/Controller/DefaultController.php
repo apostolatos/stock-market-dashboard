@@ -2,143 +2,81 @@
 
 namespace App\Controller;
 
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Routing\Annotation\Route;
-
 use App\Entity\Symbol;
+use App\Service\MarketData;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpFoundation\Response;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\Routing\Attribute\Route;
 
-class DefaultController extends AbstractController
+final class DefaultController extends AbstractController
 {
-    /**
-     * @Route("/default", name="default")
-     */
-    public function index()
+    #[Route('/', name: 'home', methods: ['GET'])]
+    public function index(): Response
     {
         return $this->render('default/index.html.twig');
     }
 
-    /**
-     * @Route("/symbol/{symbol}", name="symbol_show")
-     */
-    public function show($symbol)
-    {   
-        $symbol = $this->getDoctrine()
-            ->getRepository(Symbol::class)
-            ->findOneBy([
-                'symbol' => $symbol
-            ]);
-
-        if (!$symbol) {
-            return new Response('Not found', 404);
+    #[Route('/api/quotes', name: 'quotes', methods: ['POST'])]
+    public function quotes(Request $request, EntityManagerInterface $em, MarketData $marketData, MailerInterface $mailer, RateLimiterFactory $quotesLimiter, #[Autowire('%env(MAIL_FROM)%')] string $mailFrom): JsonResponse
+    {
+        if (!$quotesLimiter->create($request->getClientIp() ?? 'unknown')->consume()->isAccepted()) {
+            return $this->json(['error' => 'Too many requests. Please try again later.'], 429);
+        }
+        if (!$this->isCsrfTokenValid('quotes', (string) $request->headers->get('X-CSRF-Token'))) {
+            return $this->json(['error' => 'Invalid session token. Reload the page.'], 403);
+        }
+        try {
+            $data = $request->toArray();
+        } catch (\Throwable) {
+            return $this->json(['error' => 'Invalid JSON body.'], 400);
         }
 
-        return new Response($symbol->getSymbol());
-
-        // or render a template
-        // in the template, print things with {{ symbol.name }}
-        // return $this->render('symbol/show.html.twig', ['symbol' => $symbol]);
-    }
-
-    /**
-     * @Route("/validate", name="validate")
-     */
-    public function validate(Request $request)
-    {   
+        $symbol = is_string($data['symbol'] ?? null) ? strtoupper(trim($data['symbol'])) : '';
+        $start = is_string($data['startDate'] ?? null) ? $data['startDate'] : '';
+        $end = is_string($data['endDate'] ?? null) ? $data['endDate'] : '';
+        $email = is_string($data['email'] ?? null) ? trim($data['email']) : '';
         $errors = [];
-        $content = json_decode($request->getContent());
+        if (!preg_match('/\A[A-Z0-9.\-]{1,20}\z/', $symbol) || !$em->getRepository(Symbol::class)->findOneBy(['symbol' => $symbol])) {
+            $errors['symbol'] = 'Enter a symbol from the list.';
+        }
+        foreach (['startDate' => $start, 'endDate' => $end] as $field => $date) {
+            $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            if (!$parsed || $parsed->format('Y-m-d') !== $date) {
+                $errors[$field] = 'Enter a valid date.';
+            }
+        }
+        if (!isset($errors['startDate']) && !isset($errors['endDate']) && $start > $end) {
+            $errors['endDate'] = 'End date must be on or after the start date.';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+            $errors['email'] = 'Enter a valid email address.';
+        }
+        if ($errors !== []) {
+            return $this->json(['errors' => $errors], 422);
+        }
 
-        // company symbol validation
-        if (! $content->symbol) {
-            $errors['symbol'] = 'Symbol is required';
-        } 
-        else {
-            $symbol = $this->getDoctrine()
-                ->getRepository(Symbol::class)
-                ->findOneBy([
-                    'symbol' => $content->symbol
-                ]);
-
-            if (!$symbol) {
-                $errors['symbol'] = 'Not valid symbol';
+        try {
+            $quotes = $marketData->history($symbol, $start, $end);
+        } catch (\RuntimeException $e) {
+            return $this->json(['error' => $e->getMessage()], 503);
+        }
+        if ($quotes !== []) {
+            try {
+                $mailer->send((new Email())->from($mailFrom)->to($email)
+                    ->subject('Stock prices for '.$symbol)
+                    ->text(sprintf('%s: %s to %s', $symbol, $start, $end)));
+            } catch (\Throwable) {
+                return $this->json(['error' => 'Prices were retrieved, but the email could not be sent.'], 503);
             }
         }
 
-        // start date validation
-        if (! $content->startDate) {
-            $errors['startDate'] = 'Start Date is required';
-        }
-        else {
-            if (! preg_match("/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])$/", $content->startDate)) {
-                $errors['startDate'] = 'Start Date wrong format';
-            }
-        }
-
-        // end date validation
-        if (! $content->endDate) {
-            $errors['endDate'] = 'End Date is required';
-        }
-        else {
-            if (! preg_match("/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])$/", $content->endDate)) {
-                $errors['endDate'] = 'End Date wrong format';
-            }
-        }
-
-        // email validation
-        if (! $content->email) {
-            $errors['email'] = 'Email is required';
-        }
-        else {
-            if (!preg_match("/[a-zA-Z0-9_\-.+]+@[a-zA-Z0-9-]+.[a-zA-Z]+/", $content->email)) {
-                $errors['email'] = 'Email wrong format';
-            }
-        }
-
-        if (date('U', strtotime($content->endDate)) - date('U', strtotime($content->startDate)) < 0) {
-            $errors['startDate'] = 'End Date must be after start Date';
-        }
-
-        // check for errors
-        if ($errors) {
-            $errors['statusCode'] = 404;
-
-            return new JsonResponse($errors, 404);
-        }
-
-        return new JsonResponse(['statusCode' => 200], 200);
+        return $this->json(['quotes' => $quotes]);
     }
-    
-    /**
-     * @Route("/send/{email}", name="send")
-     */
-    public function send(MailerInterface $mailer, Request $request)
-    {   
-        $data = $request->request->all();
-
-        $content = json_decode($request->getContent());
-
-        $email = (new Email())
-            ->from('dimitris.apostolatos@gmail.com')
-            ->to($content->email)
-            ->subject($content->symbol)
-            ->text('')
-            ->html('<p>'.$content->startDate.' - '.$content->endDate.'</p>');
-
-        $mailer->send($email);
-        
-        return new Response(
-            'Email was sent'
-        );
-
-        // Send the message
-        // $numSent = $mailer->send($message);
-
-        return new Response('Email was sent');
-    }   
 }

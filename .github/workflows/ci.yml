@@ -8,7 +8,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Configure container user
         run: |
           echo "APP_UID=$(id -u)" >> "$GITHUB_ENV"

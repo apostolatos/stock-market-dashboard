@@ -60,8 +60,7 @@ final class QuotesTest extends WebTestCase
             self::assertSame(1.5, $response['quotes'][0]['close']);
         } finally {
             if (!$existing) {
-                $em->remove($symbol);
-                $em->flush();
+                $em->getConnection()->delete('symbol', ['id' => $symbol->getId()]);
             }
         }
     }
@@ -143,8 +142,7 @@ final class QuotesTest extends WebTestCase
             self::assertSame('Prices were retrieved, but the email could not be sent.', $response['error']);
         } finally {
             if (!$existing) {
-                $em->remove($symbol);
-                $em->flush();
+                $em->getConnection()->delete('symbol', ['id' => $symbol->getId()]);
             }
         }
     }

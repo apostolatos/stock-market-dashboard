@@ -89,6 +89,14 @@ final class QuotesTest extends WebTestCase
         $response = json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
         self::assertSame('demo', $response['mode']);
         self::assertCount(3, $response['quotes']);
+        self::assertSame([
+            'date' => '2025-01-02',
+            'open' => 100,
+            'high' => 104,
+            'low' => 99,
+            'close' => 103,
+            'volume' => 1200000,
+        ], $response['quotes'][0]);
     }
 
     public function testRateLimitRejectsRepeatedRequests(): void

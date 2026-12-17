@@ -36,7 +36,7 @@ The default `MAILER_DSN=null://null` discards email. Configure a Symfony Mailer 
 
 The CSV in `storage/symbols.csv` supplies the list of accepted company symbols. The import command skips symbols already in the database; it does not refresh existing records.
 
-The React form submits to Symfony, which normalizes the request into a typed DTO, validates it and fetches prices from Alpha Vantage in live mode. The provider key stays on the server. Requests require a CSRF token and are limited per client IP. If the provider or mailer fails, the application reports an error.
+The React form submits to Symfony, which normalizes the request into a typed DTO, validates it and fetches prices from Alpha Vantage in live mode. A response DTO defines the JSON returned to the frontend. The provider key stays on the server. Requests require a CSRF token and are limited per client IP. If the provider or mailer fails, the application reports an error.
 
 The old `/validate` and `/send/{email}` routes have been replaced by `POST /api/quotes`; this is a breaking change for clients of the prototype. The per-IP limit is a basic safeguard, not a complete defence against distributed abuse. Configure trusted proxies and stronger protections before exposing email delivery publicly.
 

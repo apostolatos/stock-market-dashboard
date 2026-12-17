@@ -20,7 +20,7 @@ final readonly class QuoteRequestValidator
                 $errors['symbol'] = 'The demo uses the AAPL sample.';
             }
         } elseif (!preg_match('/\A[A-Z0-9.\-]{1,20}\z/', $request->symbol)
-            || !$this->symbols->findOneBy(['symbol' => $request->symbol])) {
+            || !$this->symbols->existsBySymbol($request->symbol)) {
             $errors['symbol'] = 'Enter a symbol from the list.';
         }
 

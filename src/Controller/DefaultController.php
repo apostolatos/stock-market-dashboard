@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Dto\QuoteRequest;
+use App\Dto\QuoteResponse;
 use App\Service\MarketData;
 use App\Service\QuoteNotifier;
 use App\Service\QuoteRequestValidator;
@@ -60,6 +61,6 @@ final class DefaultController extends AbstractController
             }
         }
 
-        return $this->json(['quotes' => $quotes, 'mode' => $marketData->isDemo() ? MarketData::MODE_DEMO : MarketData::MODE_LIVE]);
+        return $this->json(new QuoteResponse($quotes, $marketData->isDemo() ? MarketData::MODE_DEMO : MarketData::MODE_LIVE));
     }
 }

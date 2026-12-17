@@ -19,32 +19,8 @@ class SymbolRepository extends ServiceEntityRepository
         parent::__construct($registry, Symbol::class);
     }
 
-    // /**
-    //  * @return Symbol[] Returns an array of Symbol objects
-    //  */
-    /*
-    public function findByExampleField($value)
+    public function existsBySymbol(string $symbol): bool
     {
-        return $this->createQueryBuilder('s')
-            ->andWhere('s.exampleField = :val')
-            ->setParameter('val', $value)
-            ->orderBy('s.id', 'ASC')
-            ->setMaxResults(10)
-            ->getQuery()
-            ->getResult()
-        ;
+        return $this->findOneBy(['symbol' => $symbol]) !== null;
     }
-    */
-
-    /*
-    public function findOneBySomeField($value): ?Symbol
-    {
-        return $this->createQueryBuilder('s')
-            ->andWhere('s.exampleField = :val')
-            ->setParameter('val', $value)
-            ->getQuery()
-            ->getOneOrNullResult()
-        ;
-    }
-    */
 }

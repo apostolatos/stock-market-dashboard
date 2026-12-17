@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure container user
+        run: |
+          echo "APP_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "APP_GID=$(id -g)" >> "$GITHUB_ENV"
+      - run: cp .env.example .env
+      - run: docker compose up -d --build
+      - run: docker compose exec -T app composer install --no-interaction --prefer-dist
+      - run: docker compose run --rm --no-deps node npm ci
+      - run: docker compose run --rm --no-deps node npm run build
+      - run: docker compose run --rm --no-deps node npm test
+      - name: Prepare test database
+        run: |
+          docker compose exec -T db mysql -uroot -plocal-root-password -e "CREATE DATABASE prices_test; GRANT ALL PRIVILEGES ON prices_test.* TO 'app'@'%';"
+          docker compose exec -T app php bin/console doctrine:migrations:migrate --env=test --no-interaction
+      - run: docker compose exec -T app vendor/bin/phpunit
+      - run: docker compose exec -T app vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+      - run: docker compose exec -T app composer audit --locked
+      - run: docker compose run --rm --no-deps node npm audit
